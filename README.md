@@ -571,6 +571,10 @@ The transaction route fetches any transaction on your Paystack account by id, wi
 - **Webhook events this package doesn't know get a 200 instead of a 422**, so Paystack stops retrying them. `WebhookReceived` fires for them with `event` set to `null`, so `WebhookReceived::$event` and `WebhookHandled::$event` are now nullable; check for null before using them. Both events also gain `eventName`, the name Paystack sent. A webhook with no `event` field still gets a 422.
 - **The default `paystack.currency` is now GHS** (it was NGN). The package itself never sends it, but if your app reads `config('paystack.currency')` without setting `PAYSTACK_CURRENCY`, set `PAYSTACK_CURRENCY=NGN` to keep NGN.
 
+## Changelog
+
+Every release is listed in [CHANGELOG.md](CHANGELOG.md).
+
 ## Testing
 
 ```bash
