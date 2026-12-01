@@ -4,13 +4,23 @@ declare(strict_types=1);
 
 namespace Faridibin\PaystackLaravel\Facades;
 
+use Closure;
+use Faridibin\Paystack\Paystack as PaystackSDK;
+use Faridibin\PaystackLaravel\Contracts\WebhookSecretResolver;
+use Faridibin\PaystackLaravel\PaystackFactory;
+use Faridibin\PaystackLaravel\Webhooks\CallbackSecretResolver;
 use Illuminate\Support\Facades\Facade;
 
 /**
  * Paystack Laravel Facade.
  *
- * Provides static access to the Paystack SDK singleton registered in the IoC container.
- * All service method calls are proxied through {@see \Faridibin\Paystack\Paystack}.
+ * Static calls go to the default SDK instance, built from config('paystack.secret_key').
+ * Use Paystack::using($secretKey) for any other key (e.g. a workspace's own key) and
+ * Paystack::keyless() for Paystack's public endpoints; both return a new, isolated
+ * instance and leave the default untouched.
+ *
+ * @method static bool hasSecretKey()
+ * @method static \Faridibin\Paystack\Contracts\ClientInterface getClient()
  *
  * @method static \Faridibin\Paystack\Services\Commerce\PaymentPages paymentPages()
  * @method static \Faridibin\Paystack\Services\Commerce\Products products()
@@ -59,5 +69,53 @@ class Paystack extends Facade
     protected static function getFacadeAccessor(): string
     {
         return 'paystack';
+    }
+
+    /**
+     * A client for the given secret key, e.g. the key a workspace entered in the app.
+     *
+     *     Paystack::using($workspace->paystack_secret_key)->transactions()->verify($reference);
+     *
+     * Returns a new, fully registered instance every time; the default instance
+     * behind the facade is not changed. Null (or blank) gives a keyless client.
+     *
+     * @param string|null $secretKey The Paystack secret key; null for a keyless client
+     * @return PaystackSDK
+     */
+    public static function using(#[\SensitiveParameter] ?string $secretKey): PaystackSDK
+    {
+        return static::getFacadeApplication()->make(PaystackFactory::class)->make($secretKey);
+    }
+
+    /**
+     * A client with no secret key, for Paystack's public endpoints
+     * (GET /bank, /country, /address_verification/states, /decision/bin/{bin}).
+     *
+     *     Paystack::keyless()->miscellaneous()->listBanks('nigeria');
+     *
+     * @return PaystackSDK
+     */
+    public static function keyless(): PaystackSDK
+    {
+        return static::using(null);
+    }
+
+    /**
+     * Tell the package how to find the secret key for webhooks sent to
+     * /paystack/webhook/{account}, i.e. from a workspace's own Paystack account.
+     *
+     *     Paystack::resolveWebhookSecretUsing(
+     *         fn (string $account) => Workspace::find($account)?->paystack_secret_key
+     *     );
+     *
+     * Call it in a service provider's boot(). The callback receives the {account}
+     * URL segment and the request, runs before the signature is checked (treat
+     * $account as untrusted, keep it cheap) and returns the key, or null to reject.
+     *
+     * @param Closure(string $account, \Illuminate\Http\Request $request): ?string $callback
+     */
+    public static function resolveWebhookSecretUsing(Closure $callback): void
+    {
+        static::getFacadeApplication()->instance(WebhookSecretResolver::class, new CallbackSecretResolver($callback));
     }
 }

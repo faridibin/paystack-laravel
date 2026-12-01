@@ -4,23 +4,24 @@ declare(strict_types=1);
 
 namespace Faridibin\PaystackLaravel\Http\Requests;
 
-use Faridibin\Paystack\Enums\WebhookEvent;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Response;
-use Illuminate\Validation\Rule;
 
 /**
  * Form request for validating incoming Paystack webhook payloads.
  *
- * Ensures the `event` field is a recognized Paystack webhook event type
- * and that `data` is present as an array.
+ * Ensures the `event` field is a string and that `data` is present as an array.
+ * Events this package doesn't know are accepted, so Paystack gets a 200 for them
+ * instead of retrying them.
  */
 class WebhookRequest extends FormRequest
 {
     /**
      * Determine if the user is authorized to make this request.
+     *
+     * @return bool
      */
     public function authorize(): bool
     {
@@ -35,7 +36,7 @@ class WebhookRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'event' => ['required', 'string', Rule::in(WebhookEvent::values())],
+            'event' => ['required', 'string'],
             'data' => ['present', 'array'],
         ];
     }

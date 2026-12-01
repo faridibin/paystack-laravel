@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Faridibin\PaystackLaravel\Http\Controllers\Concerns;
 
 use Faridibin\PaystackLaravel\Events\{
+    BankTransferRejectedEvent,
     ChargeDisputeCreatedEvent,
     ChargeDisputeRemindEvent,
     ChargeDisputeResolvedEvent,
@@ -30,6 +31,7 @@ use Faridibin\PaystackLaravel\Events\{
     TransferReversedEvent,
     TransferSucceededEvent,
 };
+use Faridibin\PaystackLaravel\Webhooks\WebhookAccount;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -43,27 +45,54 @@ use Symfony\Component\HttpFoundation\Response;
 trait HandlesWebhookEvents
 {
     /**
+     * The account this webhook was sent for: the {account} segment of the URL
+     * (e.g. a workspace id), or null for your own Paystack account.
+     *
+     * Read from the current request rather than stored on the controller, which
+     * Laravel reuses between requests in long-running workers.
+     *
+     * @return string|null
+     */
+    protected function webhookAccount(): ?string
+    {
+        return WebhookAccount::from(request());
+    }
+
+    /**
+     * Handle bank transfer rejected event.
+     *
+     * @param array $payload The webhook event data from Paystack
+     * @return \Symfony\Component\HttpFoundation\Response
+     */
+    protected function onBankTransferRejected(array $payload): Response
+    {
+        BankTransferRejectedEvent::dispatch($payload, $this->webhookAccount());
+
+        return $this->successMethod();
+    }
+
+    /**
      * Handle charge successful event.
-     * 
+     *
      * @param array $payload
      * @return \Symfony\Component\HttpFoundation\Response
      */
     protected function onChargeSuccess(array $payload): Response
     {
-        ChargeSuccessEvent::dispatch($payload);
+        ChargeSuccessEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
 
     /**
      * Handle charge dispute create event.
-     * 
+     *
      * @param array $payload
      * @return \Symfony\Component\HttpFoundation\Response
      */
     protected function onChargeDisputeCreate(array $payload): Response
     {
-        ChargeDisputeCreatedEvent::dispatch($payload);
+        ChargeDisputeCreatedEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -76,7 +105,7 @@ trait HandlesWebhookEvents
      */
     protected function onChargeDisputeRemind(array $payload): Response
     {
-        ChargeDisputeRemindEvent::dispatch($payload);
+        ChargeDisputeRemindEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -89,7 +118,7 @@ trait HandlesWebhookEvents
      */
     protected function onChargeDisputeResolve(array $payload): Response
     {
-        ChargeDisputeResolvedEvent::dispatch($payload);
+        ChargeDisputeResolvedEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -102,7 +131,7 @@ trait HandlesWebhookEvents
      */
     protected function onCustomeridentificationFailed(array $payload): Response
     {
-        CustomeridentificationFailedEvent::dispatch($payload);
+        CustomeridentificationFailedEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -115,7 +144,7 @@ trait HandlesWebhookEvents
      */
     protected function onCustomeridentificationSuccess(array $payload): Response
     {
-        CustomeridentificationSuccessEvent::dispatch($payload);
+        CustomeridentificationSuccessEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -128,7 +157,7 @@ trait HandlesWebhookEvents
      */
     protected function onDedicatedaccountAssignFailed(array $payload): Response
     {
-        DedicatedaccountAssignFailedEvent::dispatch($payload);
+        DedicatedaccountAssignFailedEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -141,7 +170,7 @@ trait HandlesWebhookEvents
      */
     protected function onDedicatedaccountAssignSuccess(array $payload): Response
     {
-        DedicatedaccountAssignSuccessEvent::dispatch($payload);
+        DedicatedaccountAssignSuccessEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -154,7 +183,7 @@ trait HandlesWebhookEvents
      */
     protected function onInvoiceCreate(array $payload): Response
     {
-        InvoiceCreatedEvent::dispatch($payload);
+        InvoiceCreatedEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -167,7 +196,7 @@ trait HandlesWebhookEvents
      */
     protected function onInvoicePaymentFailed(array $payload): Response
     {
-        InvoicePaymentFailedEvent::dispatch($payload);
+        InvoicePaymentFailedEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -180,7 +209,7 @@ trait HandlesWebhookEvents
      */
     protected function onInvoiceUpdate(array $payload): Response
     {
-        InvoiceUpdateEvent::dispatch($payload);
+        InvoiceUpdateEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -193,7 +222,7 @@ trait HandlesWebhookEvents
      */
     protected function onPaymentrequestPending(array $payload): Response
     {
-        PaymentrequestPendingEvent::dispatch($payload);
+        PaymentrequestPendingEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -206,7 +235,7 @@ trait HandlesWebhookEvents
      */
     protected function onPaymentrequestSuccess(array $payload): Response
     {
-        PaymentrequestSucceededEvent::dispatch($payload);
+        PaymentrequestSucceededEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -219,7 +248,7 @@ trait HandlesWebhookEvents
      */
     protected function onRefundFailed(array $payload): Response
     {
-        RefundFailedEvent::dispatch($payload);
+        RefundFailedEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -232,7 +261,7 @@ trait HandlesWebhookEvents
      */
     protected function onRefundPending(array $payload): Response
     {
-        RefundPendingEvent::dispatch($payload);
+        RefundPendingEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -245,7 +274,7 @@ trait HandlesWebhookEvents
      */
     protected function onRefundProcessed(array $payload): Response
     {
-        RefundProcessedEvent::dispatch($payload);
+        RefundProcessedEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -258,7 +287,7 @@ trait HandlesWebhookEvents
      */
     protected function onRefundProcessing(array $payload): Response
     {
-        RefundProcessingEvent::dispatch($payload);
+        RefundProcessingEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -271,7 +300,7 @@ trait HandlesWebhookEvents
      */
     protected function onSubscriptionCreate(array $payload): Response
     {
-        SubscriptionCreatedEvent::dispatch($payload);
+        SubscriptionCreatedEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -284,7 +313,7 @@ trait HandlesWebhookEvents
      */
     protected function onSubscriptionDisable(array $payload): Response
     {
-        SubscriptionDisabledEvent::dispatch($payload);
+        SubscriptionDisabledEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -297,7 +326,7 @@ trait HandlesWebhookEvents
      */
     protected function onSubscriptionExpiringCards(array $payload): Response
     {
-        SubscriptionExpiringCardsEvent::dispatch($payload);
+        SubscriptionExpiringCardsEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -310,7 +339,7 @@ trait HandlesWebhookEvents
      */
     protected function onSubscriptionNotRenew(array $payload): Response
     {
-        SubscriptionNotRenewedEvent::dispatch($payload);
+        SubscriptionNotRenewedEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -323,7 +352,7 @@ trait HandlesWebhookEvents
      */
     protected function onTransferFailed(array $payload): Response
     {
-        TransferFailedEvent::dispatch($payload);
+        TransferFailedEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -336,7 +365,7 @@ trait HandlesWebhookEvents
      */
     protected function onTransferSuccess(array $payload): Response
     {
-        TransferSucceededEvent::dispatch($payload);
+        TransferSucceededEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }
@@ -349,7 +378,7 @@ trait HandlesWebhookEvents
      */
     protected function onTransferReversed(array $payload): Response
     {
-        TransferReversedEvent::dispatch($payload);
+        TransferReversedEvent::dispatch($payload, $this->webhookAccount());
 
         return $this->successMethod();
     }

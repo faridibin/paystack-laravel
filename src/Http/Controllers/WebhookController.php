@@ -44,15 +44,16 @@ class WebhookController extends Controller
     public function handle(WebhookRequest $request): Response
     {
         $webhookEvent = WebhookEvent::tryFrom($request->event);
+        $account = $this->webhookAccount();
 
-        WebhookReceived::dispatch($webhookEvent, $request->data);
+        WebhookReceived::dispatch($webhookEvent, $request->data, $account, $request->event);
 
         $method = $this->method($request->event);
 
         if (method_exists($this, $method)) {
             $response = $this->{$method}($request->data);
 
-            WebhookHandled::dispatch($webhookEvent, $request->data);
+            WebhookHandled::dispatch($webhookEvent, $request->data, $account, $request->event);
 
             return $response;
         }
@@ -85,7 +86,7 @@ class WebhookController extends Controller
     /**
      * Get the method to call.
      * @param string $event
-     * 
+     *
      * @return string
      */
     private function method(string $event): string
