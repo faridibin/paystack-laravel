@@ -61,13 +61,14 @@ return  [
     | Paystack Default Currency
     |--------------------------------------------------------------------------
     |
-    | This value is the default currency that will be used for transactions
-    | on your Paystack account. It is used when creating/performing actions that
-    | do not have a specified currency.
+    | Your app's default currency, for your own code to read with
+    | config('paystack.currency'). The package does not send it: when a request
+    | has no currency, Paystack uses the currency of the account the secret key
+    | belongs to, so each workspace's key keeps its own currency.
     |
     */
 
-    'currency' => env('PAYSTACK_CURRENCY', Currency::NGN->value),
+    'currency' => env('PAYSTACK_CURRENCY', Currency::GHS->value),
 
     /*
     |--------------------------------------------------------------------------

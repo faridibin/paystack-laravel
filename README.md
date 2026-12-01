@@ -31,9 +31,9 @@ This creates `config/paystack.php` in your application.
 
 ```env
 PAYSTACK_SECRET_KEY=sk_test_your_secret_key_here
-PAYSTACK_CURRENCY=NGN
 
 # Optional
+PAYSTACK_CURRENCY=GHS        # your app's default, read with config('paystack.currency'); requests without a currency use the Paystack account's own
 PAYSTACK_TIMEOUT=30          # seconds to wait for a response (0 = forever)
 PAYSTACK_CONNECT_TIMEOUT=10  # seconds to wait while connecting
 PAYSTACK_RETRIES=0           # extra attempts; see "Timeouts and retries"
@@ -510,11 +510,11 @@ Inside a handler, `$this->webhookAccount()` returns the `{account}` segment (or 
 
 ## Routes
 
-| Method | URI                             | Name                         |
-| ------ | ------------------------------- | ---------------------------- |
-| `GET`  | `/paystack/transaction/{id}`    | `paystack.transaction.fetch` |
-| `POST` | `/paystack/webhook`             | `paystack.webhook.handle`    |
-| `POST` | `/paystack/webhook/{account}`   | `paystack.webhook.account`   |
+| Method | URI                           | Name                         |
+| ------ | ----------------------------- | ---------------------------- |
+| `GET`  | `/paystack/transaction/{id}`  | `paystack.transaction.fetch` |
+| `POST` | `/paystack/webhook`           | `paystack.webhook.handle`    |
+| `POST` | `/paystack/webhook/{account}` | `paystack.webhook.account`   |
 
 Disable all routes:
 
@@ -535,6 +535,7 @@ Disable all routes:
 - **Webhook events** have a new optional `account` property (null on the default route). Code that constructs them with just `$data` keeps working.
 - **New `BankTransferRejectedEvent`** for `bank.transfer.rejected`, which Paystack sends when a Pay with Transfer or Pesalink payment is rejected. Before, the package rejected that webhook with a 422, so Paystack kept retrying it. If your controller extends the package's and already defines `onBankTransferRejected()`, yours still runs instead, but its signature must now be compatible with `onBankTransferRejected(array $payload): Response`.
 - **Webhook events this package doesn't know get a 200 instead of a 422**, so Paystack stops retrying them. `WebhookReceived` fires for them with `event` set to `null`, so `WebhookReceived::$event` and `WebhookHandled::$event` are now nullable; check for null before using them. Both events also gain `eventName`, the name Paystack sent. A webhook with no `event` field still gets a 422.
+- **The default `paystack.currency` is now GHS** (it was NGN). The package itself never sends it, but if your app reads `config('paystack.currency')` without setting `PAYSTACK_CURRENCY`, set `PAYSTACK_CURRENCY=NGN` to keep NGN.
 
 ## Testing
 

@@ -38,7 +38,7 @@ it('works with fakes registered after the client was created', function () {
     $workspace = Paystack::using('sk_test_late');
     $default = Paystack::getFacadeRoot();
 
-    Http::fake(['api.paystack.co/balance' => Http::response(paystackBody([['currency' => 'NGN', 'balance' => 100]]))]);
+    Http::fake(['api.paystack.co/balance' => Http::response(paystackBody([['currency' => 'GHS', 'balance' => 1000]]))]);
 
     $workspace->balance()->fetch();
     $default->balance()->fetch();
