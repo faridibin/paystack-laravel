@@ -2,6 +2,7 @@
 
 use Faridibin\Paystack\Paystack;
 use Faridibin\PaystackLaravel\Facades\Paystack as PaystackFacade;
+use Tests\TestCase;
 
 it('registers the paystack singleton in the container', function () {
     $paystack = app('paystack');
@@ -30,7 +31,7 @@ it('publishes the config file', function () {
 });
 
 it('has the secret key from environment', function () {
-    expect(config('paystack.secret_key'))->toBe('sk_test_abc123');
+    expect(config('paystack.secret_key'))->toBe(TestCase::SECRET_KEY);
 });
 
 it('loads webhook and transaction routes', function () {

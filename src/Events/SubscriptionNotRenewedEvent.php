@@ -23,9 +23,11 @@ class SubscriptionNotRenewedEvent
      * Create a new SubscriptionNotRenewedEvent instance.
      *
      * @param array $data The raw webhook payload data from Paystack
+     * @param string|null $account The {account} segment of the webhook URL (e.g. a workspace id); null for your own account
      */
     public function __construct(
-        public array $data
+        public array $data,
+        public ?string $account = null,
     ) {
         //
     }
