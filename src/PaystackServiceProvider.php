@@ -5,18 +5,24 @@ declare(strict_types=1);
 namespace Faridibin\PaystackLaravel;
 
 use Faridibin\Paystack\Paystack as PaystackSDK;
+use Illuminate\Contracts\Container\Container;
 use Illuminate\Support\ServiceProvider;
 
 /**
  * Laravel service provider for the Paystack package.
  *
- * Registers the Paystack SDK singleton, publishes configuration files,
- * loads routes, and registers views.
+ * Registers the factory, the default `paystack` singleton (the app's own key),
+ * publishes configuration files, loads routes, and registers views.
  */
 class PaystackServiceProvider extends ServiceProvider
 {
     /**
      * Register services.
+     *
+     * PaystackFactory is bound, not a singleton: it is stateless and cheap, and each
+     * resolution is tied to the container that resolved it (Octane gives each request
+     * its own). The `paystack` singleton uses the app's own key; per-workspace keys go
+     * through PaystackFactory::make() or Paystack::using(), which never touch it.
      */
     public function register(): void
     {
@@ -25,13 +31,11 @@ class PaystackServiceProvider extends ServiceProvider
             'paystack'
         );
 
-        $this->app->singleton('paystack', function ($app) {
-            $sdk = new PaystackSDK(config('paystack.secret_key'));
+        $this->app->bind(PaystackFactory::class, fn (Container $app) => new PaystackFactory($app));
 
-            $sdk->registerServices(PaystackServices::getEnabledServices());
+        $this->app->singleton('paystack', fn (Container $app) => $app->make(PaystackFactory::class)->default());
 
-            return $sdk;
-        });
+        $this->app->alias('paystack', PaystackSDK::class);
     }
 
     /**
@@ -50,9 +54,5 @@ class PaystackServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__ . '/../resources/views' => resource_path('views/vendor/paystack'),
         ]);
-
-        // $this->publishes([
-        //     __DIR__ . '/../database/migrations' => database_path('migrations'),
-        // ], 'paystack-migrations');
     }
 }

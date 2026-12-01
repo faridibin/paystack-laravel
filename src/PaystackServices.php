@@ -105,6 +105,7 @@ class PaystackServices
      * If no services are provided, all commerce services will be enabled.
      *
      * @param array<string, bool> $services
+     * @return array<string, array>
      */
     public static function commerce(array $services = []): array
     {
@@ -116,6 +117,7 @@ class PaystackServices
      * If no services are provided, all payments services will be enabled.
      *
      * @param array<string, bool> $services
+     * @return array<string, array>
      */
     public static function payments(array $services = []): array
     {
@@ -127,6 +129,7 @@ class PaystackServices
      * If no services are provided, all recurring services will be enabled.
      *
      * @param array<string, bool> $services
+     * @return array<string, array>
      */
     public static function recurring(array $services = []): array
     {
@@ -138,6 +141,7 @@ class PaystackServices
      * If no services are provided, all transfers services will be enabled.
      *
      * @param array<string, bool> $services
+     * @return array<string, array>
      */
     public static function transfers(array $services = []): array
     {
@@ -146,6 +150,9 @@ class PaystackServices
 
     /**
      * Enable the integration service.
+     *
+     * @param bool $enable Whether to enable the service
+     * @return array<string, array>
      */
     public static function integration(bool $enable = true): array
     {
@@ -160,6 +167,9 @@ class PaystackServices
 
     /**
      * Enable the verification service.
+     *
+     * @param bool $enable Whether to enable the service
+     * @return array<string, array>
      */
     public static function verification(bool $enable = true): array
     {
@@ -174,6 +184,9 @@ class PaystackServices
 
     /**
      * Enable the miscellaneous service.
+     *
+     * @param bool $enable Whether to enable the service
+     * @return array<string, array>
      */
     public static function miscellaneous(bool $enable = true): array
     {
@@ -188,6 +201,9 @@ class PaystackServices
 
     /**
      * Enable the balance service.
+     *
+     * @param bool $enable Whether to enable the service
+     * @return array<string, array>
      */
     public static function balance(bool $enable = true): array
     {
@@ -202,6 +218,9 @@ class PaystackServices
 
     /**
      * Enable the virtual terminal service.
+     *
+     * @param bool $enable Whether to enable the service
+     * @return array<string, array>
      */
     public static function virtualTerminal(bool $enable = true): array
     {
@@ -216,6 +235,9 @@ class PaystackServices
 
     /**
      * Enable the direct debit service.
+     *
+     * @param bool $enable Whether to enable the service
+     * @return array<string, array>
      */
     public static function directDebit(bool $enable = true): array
     {
@@ -230,6 +252,9 @@ class PaystackServices
 
     /**
      * Enable the storefront service.
+     *
+     * @param bool $enable Whether to enable the service
+     * @return array<string, array>
      */
     public static function storefront(bool $enable = true): array
     {
@@ -244,6 +269,9 @@ class PaystackServices
 
     /**
      * Enable the order service.
+     *
+     * @param bool $enable Whether to enable the service
+     * @return array<string, array>
      */
     public static function order(bool $enable = true): array
     {

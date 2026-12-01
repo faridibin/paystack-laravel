@@ -11,13 +11,50 @@ return  [
     | Paystack Secret Key
     |--------------------------------------------------------------------------
     |
-    | This value is the secret key of your Paystack account. It is required
-    | to authenticate requests to the Paystack API. You can get your secret
-    | key from your Paystack dashboard.
+    | Your own Paystack account's secret key, used by the Paystack facade and
+    | the `paystack` container binding. To call Paystack with another key
+    | (e.g. a workspace's own key) use Paystack::using($secretKey), which
+    | never changes this default.
+    |
+    | Leave it empty to run keyless: Paystack's public endpoints (banks,
+    | countries, states, card BINs) still work, and any other call throws
+    | MissingSecretKeyException.
     |
     */
 
     'secret_key' => env('PAYSTACK_SECRET_KEY'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | HTTP Transport
+    |--------------------------------------------------------------------------
+    |
+    | Requests go through Laravel's HTTP client, so Http::fake() works in
+    | your tests. Timeouts are in seconds (0 waits forever).
+    |
+    | `retries` is the number of extra attempts after a failure. Only failures
+    | that cannot have been processed twice are retried: 429 for any request,
+    | and connection errors or 5xx for GET requests only. A POST that timed
+    | out (a charge, a transfer) is never resent. `retry_delay` is the first
+    | delay in milliseconds and doubles on each retry.
+    |
+    | With `throw` on, failed calls throw typed exceptions (ApiException and
+    | subclasses) carrying Paystack's message and HTTP status. With it off,
+    | they return a failed Response; call ->throw() on it to opt in per call.
+    |
+    */
+
+    'base_url' => env('PAYSTACK_BASE_URL', 'https://api.paystack.co'),
+
+    'timeout' => env('PAYSTACK_TIMEOUT', 30),
+
+    'connect_timeout' => env('PAYSTACK_CONNECT_TIMEOUT', 10),
+
+    'retries' => env('PAYSTACK_RETRIES', 0),
+
+    'retry_delay' => env('PAYSTACK_RETRY_DELAY', 200),
+
+    'throw' => env('PAYSTACK_THROW', false),
 
     /*
     |--------------------------------------------------------------------------
@@ -37,9 +74,19 @@ return  [
     | Enabled Services
     |--------------------------------------------------------------------------
     |
-    | This value is an array of services that you want to enable in the Paystack
-    | SDK. Each service has a corresponding class that implements the service
-    | interface.
+    | The services available on every client (the facade, Paystack::using()
+    | and PaystackFactory::make()). All of them are on by default, including
+    | `miscellaneous` (listBanks, listCountries, listStates) and `verification`
+    | (resolveAccount, resolveCardBin, validateAccount).
+    |
+    | If you published this file from an older version, make sure these two
+    | lines are present to switch them on:
+    |
+    |     PaystackServices::verification(),
+    |     PaystackServices::miscellaneous(),
+    |
+    | Pass `false` to switch a service off, e.g. PaystackServices::balance(false),
+    | or pass an array to a group to enable only some of its services.
     |
     */
 
