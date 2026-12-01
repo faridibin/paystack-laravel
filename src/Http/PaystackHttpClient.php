@@ -7,7 +7,7 @@ namespace Faridibin\PaystackLaravel\Http;
 use Closure;
 use Faridibin\Paystack\Contracts\ClientInterface;
 use Faridibin\Paystack\Exceptions\{ApiException, ConnectionException, PaystackException};
-use Faridibin\Paystack\Support\{ClientOptions, PublicEndpoints, Redactor, RetryPolicy};
+use Faridibin\Paystack\Support\{ClientOptions, PublicEndpoints, QueryString, Redactor, RetryPolicy};
 use Illuminate\Http\Client\{ConnectionException as LaravelConnectionException, Factory, PendingRequest, RequestException};
 use LogicException;
 use Throwable;
@@ -87,7 +87,7 @@ final class PaystackHttpClient implements ClientInterface
         $method = strtoupper($method);
 
         try {
-            $response = $this->request($method)->send($method, $endpoint, $options);
+            $response = $this->request($method)->send($method, $endpoint, QueryString::withBooleans($options));
         } catch (LaravelConnectionException $e) {
             return $this->fail(
                 (new ConnectionException('Could not connect to Paystack: ' . self::withoutQueryStrings($e->getMessage())))

@@ -6,13 +6,11 @@ namespace Faridibin\PaystackLaravel\Http\Middleware;
 
 use Closure;
 use Faridibin\Paystack\Exceptions\PaystackException;
-use Faridibin\Paystack\Webhook;
-use Faridibin\PaystackLaravel\Contracts\WebhookSecretResolver;
-use Faridibin\PaystackLaravel\Webhooks\WebhookAccount;
-use Illuminate\Contracts\Container\Container;
+use Faridibin\PaystackLaravel\Webhooks\WebhookVerifier;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * Middleware that validates incoming Paystack webhook requests.
@@ -20,23 +18,27 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
  * Verifies the HMAC-SHA512 signature using the `X-Paystack-Signature` header
  * and checks that the request originates from a Paystack whitelisted IP address.
  *
- * On the default route the signature is checked against config('paystack.secret_key').
- * On a route with an {account} segment (e.g. /paystack/webhook/{account}) it is checked
- * against that account's own key, found through the WebhookSecretResolver. Unknown
- * accounts, accounts without a key and a missing resolver are all rejected exactly
- * like a bad signature.
+ * On a route without an account parameter the signature is checked against
+ * config('paystack.secret_key'). On a route with one (e.g. /paystack/webhook/{account},
+ * see config('paystack.webhooks.account_parameter')) it is checked against that
+ * account's own key, found through the WebhookSecretResolver. Unknown accounts,
+ * accounts without a key and a missing resolver are all rejected exactly like a
+ * bad signature.
  *
- * @throws \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
+ * A rejected request gets config('paystack.webhooks.failure_status'): 403 by
+ * default, or e.g. 200 to answer silently so the sender stops retrying.
+ *
+ * @throws \Symfony\Component\HttpKernel\Exception\HttpException
  */
 class ValidateWebhookSignature
 {
     /**
      * Create the middleware.
      *
-     * @param Container $container The container used to look up the app's WebhookSecretResolver
+     * @param WebhookVerifier $verifier Checks the request's IP and signature
      */
     public function __construct(
-        private readonly Container $container
+        private readonly WebhookVerifier $verifier
     ){
             //
     }
@@ -44,60 +46,49 @@ class ValidateWebhookSignature
     /**
      * Handle an incoming request.
      *
-     * A webhook for your own Paystack account is checked against config('paystack.secret_key').
-     * A webhook for a workspace's own account has its IP checked first, so the app's key
-     * lookup only ever runs for requests from Paystack.
-     *
      * @param Request $request The incoming webhook request
      * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
      * @return Response
      */
     public function handle(Request $request, Closure $next): Response
     {
-        if (!$request->isMethod('POST') || !$request->hasHeader('X-Paystack-Signature')) {
-            throw new AccessDeniedHttpException('Invalid request method or missing signature');
-        }
-
-        $signature = (string) $request->header('X-Paystack-Signature');
-        $account = WebhookAccount::from($request);
-
         try {
-            if ($account === null) {
-                Webhook::validateSignature($request->getContent(), $signature, (string) config('paystack.secret_key'))
-                    ->isIpWhitelisted((string) $request->ip());
-            } else {
-                Webhook::isIpWhitelisted((string) $request->ip());
-                Webhook::validateSignature($request->getContent(), $signature, $this->secretFor($account, $request));
-            }
+            $this->verifier->validate($request);
         } catch (PaystackException $exception) {
-            throw new AccessDeniedHttpException($exception->getMessage(), $exception);
+            return $this->reject($exception);
         }
 
         return $next($request);
     }
 
     /**
-     * The secret key for the account, via the app's resolver.
+     * Answer a rejected webhook with config('paystack.webhooks.failure_status').
      *
-     * A missing resolver or key throws the same "Invalid signature" message as a
-     * signature mismatch, so the URL cannot be used to find out which accounts
-     * exist or have a key.
+     * Below 400 the response is empty with that status. From 400 an HttpException
+     * is thrown with the reason, so the app's exception handler renders it; 403 is
+     * an AccessDeniedHttpException, as before the status could be configured. Any
+     * value that is not an HTTP status gives 403.
      *
-     * @param string $account The {account} URL segment (untrusted)
-     * @param Request $request The incoming webhook request
-     * @return string
-     * @throws PaystackException When there is no resolver or no key for the account.
+     * @param PaystackException $exception Why the request was rejected
+     * @return Response
+     * @throws HttpException When the status is 400 or above.
      */
-    private function secretFor(string $account, Request $request): string
+    private function reject(PaystackException $exception): Response
     {
-        $secret = $this->container->bound(WebhookSecretResolver::class)
-            ? $this->container->make(WebhookSecretResolver::class)->resolve($account, $request)
-            : null;
+        $status = (int) config('paystack.webhooks.failure_status', 403);
 
-        if (!\is_string($secret) || trim($secret) === '') {
-            throw new PaystackException('Invalid signature');
+        if ($status < 100 || $status > 599) {
+            $status = 403;
         }
 
-        return $secret;
+        if ($status < 400) {
+            return new Response('', $status);
+        }
+
+        if ($status === 403) {
+            throw new AccessDeniedHttpException($exception->getMessage(), $exception);
+        }
+
+        throw new HttpException($status, $exception->getMessage(), $exception);
     }
 }

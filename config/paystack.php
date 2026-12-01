@@ -135,14 +135,23 @@ return  [
     | Paystack Routes
     |--------------------------------------------------------------------------
     |
-    | This value is an array of configurations for the Paystack routes. You can
-    | enable or disable the routes and also add middleware to the routes.
+    | The package's routes are off by default.
+    |
+    | `enabled` registers the webhook routes: POST /paystack/webhook for your
+    | own Paystack account and POST /paystack/webhook/{account} for accounts
+    | that use their own keys.
+    |
+    | `transaction` also registers GET /paystack/transaction/{id}, which shows
+    | any transaction on your Paystack account to whoever opens it. Only turn
+    | it on behind middleware that checks the user may see that transaction.
     |
     */
 
     'routes' => [
 
-        'enabled' => true,
+        'enabled' => env('PAYSTACK_ROUTES_ENABLED', false),
+
+        'transaction' => env('PAYSTACK_TRANSACTION_ROUTE', false),
 
         /*
         |--------------------------------------------------------------------------
@@ -167,5 +176,33 @@ return  [
         ]
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Webhooks
+    |--------------------------------------------------------------------------
+    |
+    | `ips` is the list of addresses webhooks are accepted from. Leave it empty
+    | to use the addresses in Paystack's docs; set a comma-separated list to
+    | accept new ones before this package is updated.
+    |
+    | `account_parameter` is the route parameter that names the account a
+    | webhook is for; its value is passed to your WebhookSecretResolver. The
+    | package's own route uses {account}. Change it if your route uses another
+    | name, e.g. 'tenant' for /webhooks/paystack/{tenant}.
+    |
+    | `failure_status` is the response to a webhook that fails verification:
+    | 403 by default. Set 200 to answer silently, so the sender stops retrying.
+    |
+    */
+
+    'webhooks' => [
+
+        'ips' => env('PAYSTACK_WEBHOOK_IPS'),
+
+        'account_parameter' => 'account',
+
+        'failure_status' => env('PAYSTACK_WEBHOOK_FAILURE_STATUS', 403),
+
+    ],
 
 ];

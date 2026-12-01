@@ -38,12 +38,14 @@ abstract class TestCase extends BaseTestCase
     }
 
     /**
-     * Set the test secret key that the default client and webhook signatures use.
+     * Set the test secret key that the default client and webhook signatures use,
+     * and turn on the webhook routes, which are off by default.
      *
      * @param \Illuminate\Foundation\Application $app
      */
     protected function defineEnvironment($app): void
     {
         $app['config']->set('paystack.secret_key', self::SECRET_KEY);
+        $app['config']->set('paystack.routes.enabled', true);
     }
 }

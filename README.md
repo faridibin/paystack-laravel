@@ -31,6 +31,7 @@ This creates `config/paystack.php` in your application.
 
 ```env
 PAYSTACK_SECRET_KEY=sk_test_your_secret_key_here
+PAYSTACK_ROUTES_ENABLED=true # registers the webhook routes; off by default
 
 # Optional
 PAYSTACK_CURRENCY=GHS        # your app's default, read with config('paystack.currency'); requests without a currency use the Paystack account's own
@@ -39,6 +40,9 @@ PAYSTACK_CONNECT_TIMEOUT=10  # seconds to wait while connecting
 PAYSTACK_RETRIES=0           # extra attempts; see "Timeouts and retries"
 PAYSTACK_RETRY_DELAY=200     # first retry delay in ms, doubles each time
 PAYSTACK_THROW=false         # throw typed exceptions instead of returning failed responses
+PAYSTACK_TRANSACTION_ROUTE=false     # also register GET /paystack/transaction/{id}; see "Routes"
+PAYSTACK_WEBHOOK_IPS=                # comma-separated IPs to accept webhooks from; empty uses Paystack's
+PAYSTACK_WEBHOOK_FAILURE_STATUS=403  # response to a webhook that fails verification, e.g. 200 to answer silently
 ```
 
 ## Usage
@@ -346,13 +350,13 @@ PaystackServices::balance(false)  // switches the balance service off
 
 ### Endpoint
 
-The package registers a webhook route automatically:
+Set `PAYSTACK_ROUTES_ENABLED=true` and the package registers a webhook route (routes are off by default):
 
 ```
 POST /paystack/webhook
 ```
 
-Incoming requests are validated against the `X-Paystack-Signature` header and the caller's IP address (Paystack's published IP whitelist) before any event is dispatched.
+Incoming requests are validated against the `X-Paystack-Signature` header and the caller's IP address before any event is dispatched. The IP addresses are the ones in Paystack's docs; if Paystack announces new ones before this package is updated, list them in `PAYSTACK_WEBHOOK_IPS` (comma-separated).
 
 ### Webhooks from a workspace's own Paystack account
 
@@ -376,7 +380,7 @@ Paystack::resolveWebhookSecretUsing(
 
 Or bind a class implementing `Faridibin\PaystackLaravel\Contracts\WebhookSecretResolver` in the container.
 
-The resolver runs before the signature is checked, so treat `$account` as untrusted input and keep the lookup cheap and side-effect free. It only runs for requests from Paystack's IP addresses. A webhook is rejected with 403 when the IP is not Paystack's, there is no resolver, the account is unknown or has no key, or the signature does not match. An unknown account gets exactly the same response as a bad signature, so the URL cannot be used to find out which accounts exist.
+The resolver runs before the signature is checked, so treat `$account` as untrusted input and keep the lookup cheap and side-effect free. It only runs for requests from Paystack's IP addresses. A webhook is rejected (with 403 unless you [change it](#rejected-webhooks)) when the IP is not Paystack's, there is no resolver, the account is unknown or has no key, or the signature does not match. An unknown account gets exactly the same response as a bad signature, so the URL cannot be used to find out which accounts exist.
 
 Accepted webhooks dispatch the same events as the default route, with `$event->account` set to the `{account}` segment (it is `null` for webhooks to the default route). The key itself is never put in an event, since events may be queued:
 
@@ -500,7 +504,7 @@ use Faridibin\PaystackLaravel\Http\Middleware\ValidateWebhookSignature;
 Route::post('paystack/webhook', [PaystackWebhookController::class, 'handle'])
     ->middleware(ValidateWebhookSignature::class);
 
-// Workspace accounts: the segment must be named {account} for the middleware to use the resolver.
+// Workspace accounts: the middleware passes the {account} segment to the resolver.
 Route::post('paystack/webhook/{account}', [PaystackWebhookController::class, 'handle'])
     ->where('account', '[A-Za-z0-9_-]+')
     ->middleware(ValidateWebhookSignature::class);
@@ -508,21 +512,51 @@ Route::post('paystack/webhook/{account}', [PaystackWebhookController::class, 'ha
 
 Inside a handler, `$this->webhookAccount()` returns the `{account}` segment (or `null` on the default route).
 
-## Routes
+If your route names the account differently, e.g. `/webhooks/paystack/{tenant}`, set `webhooks.account_parameter` in `config/paystack.php` to `'tenant'`. The middleware then passes `{tenant}` to the resolver and `webhookAccount()` returns it. `{account}` still works on the package's own route.
 
-| Method | URI                           | Name                         |
-| ------ | ----------------------------- | ---------------------------- |
-| `GET`  | `/paystack/transaction/{id}`  | `paystack.transaction.fetch` |
-| `POST` | `/paystack/webhook`           | `paystack.webhook.handle`    |
-| `POST` | `/paystack/webhook/{account}` | `paystack.webhook.account`   |
+### Verifying a webhook yourself
 
-Disable all routes:
+On a route that takes webhooks from several providers, or wherever you want to decide the response yourself, use `Paystack::verifyWebhook()`. It returns a bool and never throws:
 
 ```php
-'routes' => [
-    'enabled' => false,
-],
+use Faridibin\PaystackLaravel\Facades\Paystack;
+
+Route::post('webhooks/{provider}/{tenant}', function (Request $request, string $provider, Tenant $tenant) {
+    if (! Paystack::verifyWebhook($request, $tenant->paystack_secret_key)) {
+        return response()->noContent();
+    }
+
+    // handle the event...
+});
 ```
+
+It checks the method, the caller's IP and the signature, as the middleware does. Without a key, it uses the resolver when the route names an account, and `PAYSTACK_SECRET_KEY` otherwise.
+
+### Rejected webhooks
+
+A webhook that fails verification gets a 403 by default. Set `PAYSTACK_WEBHOOK_FAILURE_STATUS` to change it: a status below 400 (e.g. `200`) returns an empty response, so the sender stops retrying; 400 and above is thrown as an `HttpException` for your exception handler to render. No events are dispatched either way.
+
+## Routes
+
+Routes are off by default. `PAYSTACK_ROUTES_ENABLED=true` registers the webhook routes; `PAYSTACK_TRANSACTION_ROUTE=true` also registers the transaction route.
+
+| Method | URI                           | Name                         | Registered when                       |
+| ------ | ----------------------------- | ---------------------------- | ------------------------------------- |
+| `POST` | `/paystack/webhook`           | `paystack.webhook.handle`    | `routes.enabled`                      |
+| `POST` | `/paystack/webhook/{account}` | `paystack.webhook.account`   | `routes.enabled`                      |
+| `GET`  | `/paystack/transaction/{id}`  | `paystack.transaction.fetch` | `routes.enabled` and `routes.transaction` |
+
+The transaction route fetches any transaction on your Paystack account by id, with your secret key, and shows it to whoever opens the URL. Paystack's transaction ids are sequential, so anyone could read your customers' emails, amounts and card details by counting through them. Only turn it on behind middleware that checks the user may see that transaction (`routes.middleware.transaction.fetch`).
+
+## Upgrading from 0.3
+
+- **Routes are off by default.** Set `PAYSTACK_ROUTES_ENABLED=true`, or Paystack's webhooks to `/paystack/webhook` get a 404. A published config that still says `'enabled' => true` keeps them on.
+- **The transaction route `GET /paystack/transaction/{id}` is off even when routes are on.** It showed any transaction to anyone; see [Routes](#routes). Set `PAYSTACK_TRANSACTION_ROUTE=true` (or `routes.transaction` in a published config) to keep it.
+- **Requires `faridibin/paystack-php` ^0.5.** Dates in `toArray()` are now ISO 8601 with their offset, and responses no longer throw when Paystack adds fields; see its upgrade notes.
+- **New `webhooks` config block:** `ips`, `account_parameter` and `failure_status`. A published config without it uses Paystack's IPs, `{account}` and 403, as before.
+- **New `Paystack::verifyWebhook()`** to check a webhook on a route of your own.
+- **The webhook middleware checks the caller's IP before the signature on every route**, not only on workspace routes. A request that fails both is now rejected as "IP not whitelisted" instead of "Invalid signature"; the status is the same.
+- **`ValidateWebhookSignature`'s constructor** takes a `WebhookVerifier` instead of the container. This only matters if you construct it yourself.
 
 ## Upgrading from 0.2
 

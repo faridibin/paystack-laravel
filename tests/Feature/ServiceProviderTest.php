@@ -34,12 +34,32 @@ it('has the secret key from environment', function () {
     expect(config('paystack.secret_key'))->toBe(TestCase::SECRET_KEY);
 });
 
-it('loads webhook and transaction routes', function () {
-    $routes = collect(app('router')->getRoutes()->getRoutes());
+it('ships with every route off', function () {
+    $config = require __DIR__ . '/../../config/paystack.php';
 
-    $webhookRoute = $routes->first(fn($r) => $r->getName() === 'paystack.webhook.handle');
-    $transactionRoute = $routes->first(fn($r) => $r->getName() === 'paystack.transaction.fetch');
+    expect($config['routes']['enabled'])->toBeFalse()
+        ->and($config['routes']['transaction'])->toBeFalse();
+});
 
-    expect($webhookRoute)->not->toBeNull()
-        ->and($transactionRoute)->not->toBeNull();
+it('loads the webhook routes but not the transaction route when routes are enabled', function () {
+    $names = collect(app('router')->getRoutes()->getRoutes())->map(fn ($route) => $route->getName());
+
+    expect($names)->toContain('paystack.webhook.handle', 'paystack.webhook.account')
+        ->not->toContain('paystack.transaction.fetch');
+});
+
+it('loads the transaction route only when it is turned on too', function () {
+    config()->set('paystack.routes.transaction', true);
+
+    require __DIR__ . '/../../routes/web.php';
+
+    $names = collect(app('router')->getRoutes()->getRoutes())->map(fn ($route) => $route->getName());
+
+    expect($names)->toContain('paystack.transaction.fetch');
+});
+
+it('keeps the transaction route off for a published config from before it had its own switch', function () {
+    config()->set('paystack.routes', ['enabled' => true, 'middleware' => []]);
+
+    expect(config('paystack.routes.transaction', false))->toBeFalse();
 });

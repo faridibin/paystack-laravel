@@ -8,13 +8,20 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 
 /**
- * Reads the {account} segment of a webhook URL.
+ * Reads the account a webhook was sent for from its route.
  *
- * The raw URL value is used even if the app binds a model to `account`, so the
+ * The account is the route parameter named in config('paystack.webhooks.account_parameter')
+ * (e.g. {tenant} in /webhooks/paystack/{tenant}), or {account}, the parameter on the
+ * package's own /paystack/webhook/{account} route.
+ *
+ * The raw URL value is used even if the app binds a model to the parameter, so the
  * secret resolver and event listeners always receive the same string.
  */
 final class WebhookAccount
 {
+    /**
+     * The route parameter on the package's own route, and the default.
+     */
     public const PARAMETER = 'account';
 
     /**
@@ -28,12 +35,33 @@ final class WebhookAccount
     {
         $route = $request->route();
 
-        if (!$route instanceof Route || !$route->hasParameter(self::PARAMETER)) {
+        if (!$route instanceof Route) {
             return null;
         }
 
-        $account = $route->originalParameter(self::PARAMETER);
+        foreach (self::parameters() as $parameter) {
+            if ($route->hasParameter($parameter)) {
+                $account = $route->originalParameter($parameter);
 
-        return \is_string($account) && $account !== '' ? $account : null;
+                return \is_string($account) && $account !== '' ? $account : null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The route parameters that can name the account: the configured one first,
+     * then {account}.
+     *
+     * @return list<string>
+     */
+    private static function parameters(): array
+    {
+        $configured = config('paystack.webhooks.account_parameter');
+
+        return \is_string($configured) && $configured !== '' && $configured !== self::PARAMETER
+            ? [$configured, self::PARAMETER]
+            : [self::PARAMETER];
     }
 }

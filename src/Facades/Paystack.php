@@ -9,6 +9,8 @@ use Faridibin\Paystack\Paystack as PaystackSDK;
 use Faridibin\PaystackLaravel\Contracts\WebhookSecretResolver;
 use Faridibin\PaystackLaravel\PaystackFactory;
 use Faridibin\PaystackLaravel\Webhooks\CallbackSecretResolver;
+use Faridibin\PaystackLaravel\Webhooks\WebhookVerifier;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Facade;
 
 /**
@@ -101,8 +103,32 @@ class Paystack extends Facade
     }
 
     /**
+     * Whether the request is a genuine Paystack webhook: a POST from one of
+     * Paystack's IP addresses, signed with the account's secret key. Never throws,
+     * so a route of your own can answer a bad request however it likes.
+     *
+     *     if (! Paystack::verifyWebhook($request, $tenant->paystack_secret_key)) {
+     *         return response()->noContent();
+     *     }
+     *
+     * Without a key, the key is looked up as the webhook middleware does: through
+     * resolveWebhookSecretUsing() when the route names an account, otherwise
+     * config('paystack.secret_key').
+     *
+     * @param Request $request The incoming webhook request
+     * @param string|null $secretKey The secret key of the account the webhook is for
+     * @return bool
+     */
+    public static function verifyWebhook(Request $request, #[\SensitiveParameter] ?string $secretKey = null): bool
+    {
+        return static::getFacadeApplication()->make(WebhookVerifier::class)->verify($request, $secretKey);
+    }
+
+    /**
      * Tell the package how to find the secret key for webhooks sent to
      * /paystack/webhook/{account}, i.e. from a workspace's own Paystack account.
+     * On a route of your own, the account is the parameter named in
+     * config('paystack.webhooks.account_parameter').
      *
      *     Paystack::resolveWebhookSecretUsing(
      *         fn (string $account) => Workspace::find($account)?->paystack_secret_key

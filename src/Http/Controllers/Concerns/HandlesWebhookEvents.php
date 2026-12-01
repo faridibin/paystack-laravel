@@ -45,7 +45,8 @@ use Symfony\Component\HttpFoundation\Response;
 trait HandlesWebhookEvents
 {
     /**
-     * The account this webhook was sent for: the {account} segment of the URL
+     * The account this webhook was sent for: the {account} segment of the URL, or
+     * the parameter named in config('paystack.webhooks.account_parameter')
      * (e.g. a workspace id), or null for your own Paystack account.
      *
      * Read from the current request rather than stored on the controller, which
